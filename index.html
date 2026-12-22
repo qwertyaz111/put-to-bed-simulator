@@ -352,45 +352,68 @@
 
         const woodMat = new THREE.MeshPhongMaterial({ color: 0xddcbbb });
         const pipeMat = new THREE.MeshPhongMaterial({ color: 0x777777 });
-        const mattressMat = new THREE.MeshPhongMaterial({ color: 0xf0f4f8 });
+        // ベッドドン式の色: 木製フレーム＋マットレス＋白い枕
+        // マットレス側面が灰色の板に見えないよう、側面は少し明るくし上面にシーツ層を分ける
+        const mattressMat = new THREE.MeshPhongMaterial({ color: 0xdde5ef, emissive: 0x14181e });
+        const sheetMat = new THREE.MeshPhongMaterial({ color: 0xf5f8fc });
         const pillowMat = new THREE.MeshPhongMaterial({ color: 0xffffff });
-        const frameMat = new THREE.MeshPhongMaterial({ color: 0xb0bec5 });
+        const frameMat = new THREE.MeshPhongMaterial({ color: 0xc9b08a });
 
-        // 病院ベッドの構築
+        // ベッドの構築（ベッドドン式シングル。外寸・マットレス上面の高さは現行維持）
+        // マットレスは木フレームのレール内側に収め、側面はレールより少しだけ見せる
         const bed = new THREE.Group();
-        
-        // ベッドフレームベース
-        const frame = new THREE.Mesh(new THREE.BoxGeometry(BED_WIDTH, BED_HEIGHT - 0.15, BED_LENGTH), frameMat);
-        frame.position.set(0, (BED_HEIGHT - 0.15) / 2, 0);
-        bed.add(frame);
+        const legH = 0.16;                         // 脚の高さ
+        const railTop = BED_HEIGHT - 0.07;         // サイドレール上面 = 0.43（マットレス側面の見えは7cm）
+        const railH = railTop - legH;              // レールの高さ = 0.27
+        const railT = 0.04;                        // レール・ボードの厚み
+        const innerW = BED_WIDTH - railT * 2;      // フレーム内側の幅 = 0.82
+        const innerL = BED_LENGTH - railT * 2;     // フレーム内側の長さ = 1.92
 
-        // ベッドの足（4本）
-        const legGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.15);
-        [[-BED_WIDTH/2 + 0.05, -BED_LENGTH/2 + 0.05], [BED_WIDTH/2 - 0.05, -BED_LENGTH/2 + 0.05],
-         [-BED_WIDTH/2 + 0.05, BED_LENGTH/2 - 0.05], [BED_WIDTH/2 - 0.05, BED_LENGTH/2 - 0.05]].forEach(p => {
-            const leg = new THREE.Mesh(legGeo, pipeMat);
-            leg.position.set(p[0], 0.075, p[1]);
+        // サイドレール（左右。マットレスを横から支える木の側面）
+        [-1, 1].forEach(side => {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(railT, railH, innerL), frameMat);
+            rail.position.set(side * (BED_WIDTH / 2 - railT / 2), legH + railH / 2, 0);
+            bed.add(rail);
+        });
+
+        // すのこ台（レール内側でマットレスを下から支える）
+        const platform = new THREE.Mesh(new THREE.BoxGeometry(innerW, 0.04, innerL), frameMat);
+        platform.position.set(0, legH + 0.02, 0);
+        bed.add(platform);
+
+        // ベッドの脚（4本・木製。四隅でレールとボードにつながる）
+        const legGeo = new THREE.BoxGeometry(0.07, legH, 0.07);
+        [[-BED_WIDTH/2 + 0.035, -BED_LENGTH/2 + 0.035], [BED_WIDTH/2 - 0.035, -BED_LENGTH/2 + 0.035],
+         [-BED_WIDTH/2 + 0.035, BED_LENGTH/2 - 0.035], [BED_WIDTH/2 - 0.035, BED_LENGTH/2 - 0.035]].forEach(p => {
+            const leg = new THREE.Mesh(legGeo, frameMat);
+            leg.position.set(p[0], legH / 2, p[1]);
             bed.add(leg);
         });
 
-        // ヘッドボード（Z=-BED_LENGTH/2 側）
-        const headboard = new THREE.Mesh(new THREE.BoxGeometry(BED_WIDTH, 0.4, 0.05), frameMat);
-        headboard.position.set(0, BED_HEIGHT + 0.05, -BED_LENGTH/2 + 0.025);
+        // ヘッドボード（Z=-BED_LENGTH/2 側、木製。脚の上から立ち上がる）
+        const headboard = new THREE.Mesh(new THREE.BoxGeometry(BED_WIDTH, 0.69, railT), frameMat);
+        headboard.position.set(0, legH + 0.69 / 2, -BED_LENGTH/2 + railT / 2);
         bed.add(headboard);
 
-        // フットボード（Z=BED_LENGTH/2 側）
-        const footboard = new THREE.Mesh(new THREE.BoxGeometry(BED_WIDTH, 0.3, 0.05), frameMat);
-        footboard.position.set(0, BED_HEIGHT, BED_LENGTH/2 - 0.025);
+        // フットボード（低めにして普通のベッドらしく。脚の上から立ち上がる）
+        const footboard = new THREE.Mesh(new THREE.BoxGeometry(BED_WIDTH, 0.385, railT), frameMat);
+        footboard.position.set(0, legH + 0.385 / 2, BED_LENGTH/2 - railT / 2);
         bed.add(footboard);
 
-        // マットレス
-        const mattress = new THREE.Mesh(new THREE.BoxGeometry(BED_WIDTH - 0.04, 0.15, BED_LENGTH - 0.1), mattressMat);
-        mattress.position.set(0, BED_HEIGHT - 0.075, 0);
+        // マットレス（フレーム内側に収まる大きさ。上面 = BED_HEIGHT を維持）
+        const mattressH = 0.155;
+        const mattress = new THREE.Mesh(new THREE.BoxGeometry(innerW, mattressH, innerL), mattressMat);
+        mattress.position.set(0, BED_HEIGHT - 0.025 - mattressH / 2, 0);
         bed.add(mattress);
 
-        // 枕（ヘッドボード側 Z=-BED_LENGTH/2 + 0.3 に配置）
-        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.3), pillowMat);
-        pillow.position.set(0, BED_HEIGHT + 0.02, -BED_LENGTH/2 + 0.3);
+        // シーツ層（マットレス上面の薄い層。上面 = BED_HEIGHT）
+        const sheet = new THREE.Mesh(new THREE.BoxGeometry(innerW, 0.025, innerL), sheetMat);
+        sheet.position.set(0, BED_HEIGHT - 0.0125, 0);
+        bed.add(sheet);
+
+        // 枕（v2の形に戻す。上面 = BED_HEIGHT + 0.04、傾斜なし）
+        const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.06, 0.36), pillowMat);
+        pillow.position.set(0, BED_HEIGHT + 0.01, -BED_LENGTH/2 + 0.3);
         bed.add(pillow);
 
         bed.position.set(0, 0, 0);
@@ -435,19 +458,51 @@
         // 【仰向け】X軸まわりに-90度回転（頭部がZのマイナス方向、足がZのプラス方向に向く）
         bodyGroup.rotation.x = -Math.PI / 2; 
 
-        // 胴体
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, torsoH, torsoDepth), bodyMat);
-        torso.position.y = torsoH * 0.5;
-        bodyGroup.add(torso);
+        // 胴体は腰（胴体の55%）で分け、肩から上を枕の傾斜に沿って緩やかに起こす。
+        // 頭だけを持ち上げると首が長く斜めになって不自然なため、上半身ごと少し起きる形にする。
+        // 胴体の全長・太さは変えない（上側は継ぎ目が開かないよう少し重ねる）。
+        const incline = 0.12;                    // 上半身の起き上がり角（約7度。平らな枕に合わせv3より弱める）
+        const pivotY = torsoH * 0.55;            // 腰の支点
+        const lowerTorso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, pivotY, torsoDepth), bodyMat);
+        lowerTorso.position.y = pivotY * 0.5;
+        bodyGroup.add(lowerTorso);
 
-        // 首
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(headH*0.3, headH*0.3, neckH, 16), bodyMat);
-        neck.position.y = torsoH + (neckH * 0.5);
-        bodyGroup.add(neck);
+        const upperGroup = new THREE.Group();
+        upperGroup.position.y = pivotY;
+        upperGroup.rotation.x = incline;
+        bodyGroup.add(upperGroup);
 
-        // 頭部および目（首は動かさず、顔の球体部分＝headBoxだけで角度を調整）
+        const upperLen = torsoH - pivotY;
+        const upperTorso = new THREE.Mesh(new THREE.BoxGeometry(torsoW, upperLen + 0.04, torsoDepth), bodyMat);
+        upperTorso.position.y = upperLen * 0.5 - 0.02;
+        upperGroup.add(upperTorso);
+
+        // 頭の後ろが枕上面（BED_HEIGHT + 0.04）に軽く沈んで載る高さ。
+        // 上半身の起き上がりで頭は既に持ち上がるため、追加の持ち上げはv2よりずっと小さくて済み、
+        // 首は短く自然につながる（bodyGroup内の+z = ワールドの上方向）。
+        const headR = headH * 0.8;
+        const localHeadCenterY0 = torsoH + neckH + (headH * 0.5);
+        const pillowTopAtHead = BED_HEIGHT + 0.04;
+        const headCenterTargetY = pillowTopAtHead + headR * 0.72;
+        const inclineLift = Math.sin(incline) * (localHeadCenterY0 - pivotY);
+        const headLift = Math.max(0.01,
+            headCenterTargetY - (BED_HEIGHT + torsoDepth * 0.5) - inclineLift);
+
+        // 首（上半身の上端から頭の付け根へ。持ち上げが小さいので短く真っ直ぐに近い）
+        const neckBaseY = torsoH * 0.98 - pivotY;
+        const neckTopY = torsoH + neckH + (headH * 0.3) - pivotY;
+        const neckDy = neckTopY - neckBaseY;
+        const neckLen = Math.hypot(neckDy, headLift);
+        // 首の太さは全部入り仕様と同じく直径=胴体の奥行きに揃える
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(torsoDepth * 0.5, torsoDepth * 0.5, neckLen, 16), bodyMat);
+        neck.position.set(0, (neckBaseY + neckTopY) * 0.5, headLift * 0.5);
+        neck.rotation.x = Math.atan2(headLift, neckDy);
+        upperGroup.add(neck);
+
+        // 頭部および目（顔の球体部分＝headBoxだけで角度を調整）
         const headBox = new THREE.Group();
-        headBox.position.y = torsoH + neckH + (headH * 0.3);
+        headBox.position.y = torsoH + neckH + (headH * 0.3) - pivotY;
+        headBox.position.z = headLift;
         
         const head = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.8, 16, 16), bodyMat);
         head.position.y = (headH * 0.5) - (headH * 0.3);
@@ -457,16 +512,22 @@
             eye.position.set(side * (headH * 0.28), (headH * 0.5) - (headH * 0.3), (headH * 0.7));
             headBox.add(eye);
         });
-        bodyGroup.add(headBox);
+        upperGroup.add(headBox);
         group.headParts = headBox;
 
         // 腕（体側から約5度＝約0.087rad外側に開く）
         group.arms = [];
         [-1, 1].forEach(side => {
             const anchor = new THREE.Group();
-            anchor.position.set(side * (torsoW * 0.6), torsoH - (torsoW * 0.15), 0);
-            
-            // 腕を外側に5度開く
+            const shoulderY = torsoH - (torsoW * 0.15);
+            anchor.position.set(
+                side * (torsoW * 0.6),
+                pivotY + Math.cos(incline) * (shoulderY - pivotY),
+                Math.sin(incline) * (shoulderY - pivotY)
+            );
+
+            // 腕を外側に5度開き、肩から手先へはベッドに沿って緩やかに下げる
+            anchor.rotation.x = incline * 0.55;
             anchor.rotation.z = side * 0.087;
 
             const armLen = h * 0.38;
@@ -491,10 +552,13 @@
             bodyGroup.add(legAnchor);
         });
 
-        // 枕の上面高さ＝BED_HEIGHT + 0.06 に頭の後ろがぴったり載り、埋まらないように位置計算
+        // 頭の中心が枕の中心（z = -0.7）に来るよう位置計算
+        // （上半身の起き上がりで水平方向の投影が縮む分を補正する）
         const pillowZ = -0.7;
         const localHeadCenterY = torsoH + neckH + (headH * 0.5);
-        const rootZ = pillowZ + localHeadCenterY; 
+        const rootZ = pillowZ + pivotY
+            + Math.cos(incline) * (localHeadCenterY - pivotY)
+            - Math.sin(incline) * headLift;
         
         bodyGroup.position.set(0, BED_HEIGHT + torsoDepth * 0.5, rootZ);
         group.add(bodyGroup);
@@ -512,7 +576,11 @@
         group.nameTag = sprite;
 
         // 仰向け視点用のワールド座標設定
-        const eyeWorldPos = new THREE.Vector3(0, BED_HEIGHT + torsoDepth * 0.5 + (headH * 0.8), pillowZ);
+        const eyeWorldPos = new THREE.Vector3(
+            0,
+            headCenterTargetY + (headH * 0.7) * Math.cos(incline),
+            pillowZ + Math.sin(incline) * (headH * 0.7)
+        );
         group.userData = { height: h, eyePos: eyeWorldPos, role: 'A', torsoW: torsoW, headH: headH };
         return group;
     }
@@ -581,7 +649,8 @@
         torso.position.y = torsoH * 0.5;
         bodyGroup.add(torso);
 
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(headH*0.3, headH*0.3, neckH, 16), bodyMat);
+        // 首の太さは全部入り仕様と同じく直径=胴体の奥行きに揃える
+        const neck = new THREE.Mesh(new THREE.CylinderGeometry(torsoDepth * 0.5, torsoDepth * 0.5, neckH, 16), bodyMat);
         neck.position.y = torsoH + (neckH * 0.5);
         bodyGroup.add(neck);
 
