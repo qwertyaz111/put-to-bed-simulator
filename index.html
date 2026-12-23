@@ -419,23 +419,34 @@
         bed.position.set(0, 0, 0);
         furnitureGroup.add(bed);
 
-        // 椅子（看病用）の構築
+        // 椅子（ベッド横の布張りチェア）。座面上面・前縁・Bの位置は従来通り。
         const chair = new THREE.Group();
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.03, 0.4), woodMat);
-        seat.position.y = CHAIR_HEIGHT;
-        chair.add(seat);
+        const fabricMat = new THREE.MeshPhongMaterial({ color: 0xb8aa98 });
+        const chairWoodMat = new THREE.MeshPhongMaterial({ color: 0x9a7d5f });
+        const addBox = (w,h,d,x,y,z,mat,rx=0) => {
+            const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), mat);
+            m.position.set(x,y,z); m.rotation.x = rx; chair.add(m); return m;
+        };
 
-        // 椅子と座る人の向きを合わせるため、背もたれは常に-Z側
-        const back = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.03), woodMat);
-        back.position.set(0, CHAIR_HEIGHT + 0.2, -0.185);
-        chair.add(back);
+        // 座面クッション（上面 = CHAIR_HEIGHT、前縁 Z=+0.20）
+        addBox(0.46, 0.06, 0.42, 0, CHAIR_HEIGHT - 0.03, -0.01, fabricMat);
+        // 座面下は板ではなく前後左右の幕板だけにする（脚同士をつなぐ位置に合わせる）
+        addBox(0.41, 0.055, 0.025, 0, CHAIR_HEIGHT - 0.088, 0.17, chairWoodMat);
+        addBox(0.41, 0.055, 0.025, 0, CHAIR_HEIGHT - 0.088, -0.19, chairWoodMat);
+        [-0.205, 0.205].forEach(x => addBox(0.025, 0.055, 0.36, x, CHAIR_HEIGHT - 0.088, -0.01, chairWoodMat));
 
-        const chairLegGeo = new THREE.CylinderGeometry(0.015, 0.015, CHAIR_HEIGHT);
-        [[-0.18, -0.18], [0.18, -0.18], [-0.18, 0.18], [0.18, 0.18]].forEach(p => {
-            const leg = new THREE.Mesh(chairLegGeo, pipeMat);
-            leg.position.set(p[0], CHAIR_HEIGHT / 2, p[1]);
-            chair.add(leg);
+        // 脚は4本とも真っ直ぐ垂直に立てる（内側へ寄って見えないよう座面の四隅の下に置く）
+        [-0.205, 0.205].forEach(x => {
+            addBox(0.038, CHAIR_HEIGHT - 0.06, 0.038, x, (CHAIR_HEIGHT - 0.06) / 2, 0.17, chairWoodMat);
+            addBox(0.038, CHAIR_HEIGHT - 0.06, 0.038, x, (CHAIR_HEIGHT - 0.06) / 2, -0.19, chairWoodMat);
         });
+        // 背もたれの支柱だけ座面から上を少し後ろへ倒す（後脚とは座面下でつながる）
+        [-0.205, 0.205].forEach(x => {
+            addBox(0.038, 0.48, 0.038, x, CHAIR_HEIGHT + 0.17, -0.207, chairWoodMat, -0.07);
+        });
+        // 背クッションは支柱の間に収め、上端を横木まで伸ばして隙間なくつなげる
+        addBox(0.38, 0.37, 0.055, 0, CHAIR_HEIGHT + 0.225, -0.201, fabricMat, -0.07);
+        addBox(0.44, 0.035, 0.03, 0, CHAIR_HEIGHT + 0.405, -0.234, chairWoodMat, -0.07);
 
         // 椅子はベッドの横（枕〜頭の付近、Z=-0.4）でベッドの方を向く
         chair.position.set(chairX, 0, -0.4);
@@ -507,6 +518,9 @@
         const head = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.8, 16, 16), bodyMat);
         head.position.y = (headH * 0.5) - (headH * 0.3);
         headBox.add(head);
+        group.headSphere = head;
+        group.headRadius = headH * 0.8;
+        group.eyeLocalY = head.position.y;
         [-1, 1].forEach(side => {
             const eye = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.12, 12, 12), eyeMat);
             eye.position.set(side * (headH * 0.28), (headH * 0.5) - (headH * 0.3), (headH * 0.7));
@@ -663,6 +677,9 @@
         const head = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.8, 16, 16), bodyMat);
         head.position.y = (headH * 0.5) - (headH * 0.3);
         headBox.add(head);
+        group.headSphere = head;
+        group.headRadius = headH * 0.8;
+        group.eyeLocalY = head.position.y;
         [-1, 1].forEach(side => {
             const eye = new THREE.Mesh(new THREE.SphereGeometry(headH * 0.12, 12, 12), eyeMat);
             eye.position.set(side * (headH * 0.28), (headH * 0.5) - (headH * 0.3), (headH * 0.7));
@@ -813,39 +830,30 @@
                 centerPos.z + Math.cos(rotation.y) * camDist * Math.cos(rotation.x)
             );
             camera.lookAt(centerPos);
-        } else if (currentView === 'A') {
-            // ベッドに寝ているAの視点
-            const eyePos = personA.userData.eyePos;
-            camera.position.copy(eyePos);
-            
-            const bPos = new THREE.Vector3().copy(personB.position).add(new THREE.Vector3(0, personB.userData.eyeY, 0));
-            camera.lookAt(bPos);
-            
-            // 操作による回転を反映しつつロール方向（Z軸）を固定
-            const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-            euler.x += rotation.x;
-            euler.y += rotation.y;
-            euler.z = 0;
-            camera.quaternion.setFromEuler(euler);
         } else {
-            // 椅子に座っているBの視点（正確な頭部ワールド座標を使用）
-            const eyePos = new THREE.Vector3();
-            if (personB && personB.headParts) {
-                personB.headParts.getWorldPosition(eyePos);
-            } else {
-                eyePos.copy(personB.position).add(new THREE.Vector3(0, personB.userData.eyeY, 0));
-            }
-            camera.position.copy(eyePos);
-            
-            const aFacePos = new THREE.Vector3(0, BED_HEIGHT + 0.15 + (personA.userData.headH || 0.2), -0.7);
-            camera.lookAt(aFacePos);
-            
-            // 操作による回転を反映しつつロール方向（Z軸）を固定
-            const euler = new THREE.Euler().setFromQuaternion(camera.quaternion, 'YXZ');
-            euler.x += rotation.x;
-            euler.y += rotation.y;
-            euler.z = 0;
-            camera.quaternion.setFromEuler(euler);
+            // 他の健全版と同じ一人称ロジック：カメラは頭球の表面を移動し、上下は±90°まで。
+            // 頭部だけ消してあるので、見下ろすと自分の胴・腕・脚が視界に入る。
+            // 初期方向は顔の向き（headBoxの+z＝相手を向いた方向）。
+            const self = (currentView === 'A' ? personA : personB);
+            camera.up.set(0, 1, 0);
+            // headBox自体が相手向きに傾いているため、頭球表面の移動はワールド座標で計算する
+            // （初期方向＝顔の向き、ドラッグ上下＝世界の上下、左右＝方位）
+            self.headParts.updateWorldMatrix(true, false);
+            const _baseDir = new THREE.Vector3(0, 0, 1).transformDirection(self.headParts.matrixWorld);
+            const _baseYaw = Math.atan2(_baseDir.x, _baseDir.z);
+            const _basePitch = Math.asin(Math.max(-1, Math.min(1, _baseDir.y)));
+            const _pitchLimit = Math.PI / 2 - 0.001;
+            rotation.x = Math.max(-_pitchLimit - _basePitch, Math.min(_pitchLimit - _basePitch, rotation.x));
+            const _pitch = rotation.x + _basePitch;
+            const _yaw = _baseYaw + rotation.y;
+            const _dirWorld = new THREE.Vector3(
+                Math.sin(_yaw) * Math.cos(_pitch),
+                Math.sin(_pitch),
+                Math.cos(_yaw) * Math.cos(_pitch)
+            );
+            const _headCenter = self.headSphere.getWorldPosition(new THREE.Vector3());
+            camera.position.copy(_headCenter).addScaledVector(_dirWorld, self.headRadius);
+            camera.lookAt(camera.position.clone().add(_dirWorld));
         }
 
         renderer.render(scene, camera);
@@ -857,7 +865,7 @@
 
         const move = (dx, dy) => {
             rotation.y -= dx * 0.005; rotation.x -= dy * 0.005;
-            rotation.x = Math.max(-Math.PI/2.5, Math.min(Math.PI/2.5, rotation.x));
+            if (currentView === '3rd') rotation.x = Math.max(-Math.PI * 0.499, Math.min(Math.PI * 0.499, rotation.x));
         };
         c.addEventListener('mousedown', () => isDragging = true);
         window.addEventListener('mouseup', () => isDragging = false);
