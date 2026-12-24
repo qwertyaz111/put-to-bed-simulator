@@ -456,7 +456,7 @@
 
     function createMannequinLying(color, heightCm, gender, name) {
         const group = new THREE.Group();
-        const h = heightCm * 0.01;
+        const h = heightCm * 0.01 / 1.039; // 頭頂（中心0.935h＋頭球半径0.104h＝1.039h）が入力身長に一致するよう、形・比率そのまま全体を縮める
         const bodyMat = new THREE.MeshPhongMaterial({ color: color, transparent: true, opacity: 0.85 });
         const eyeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
 
@@ -641,7 +641,7 @@
 
     function createMannequinSitting(color, heightCm, gender, name) {
         const group = new THREE.Group();
-        const h = heightCm * 0.01;
+        const h = heightCm * 0.01 / 1.039; // 頭頂（中心0.935h＋頭球半径0.104h＝1.039h）が入力身長に一致するよう、形・比率そのまま全体を縮める
         const bodyMat = new THREE.MeshPhongMaterial({ color: color, transparent: true, opacity: 0.85 });
         const eyeMat = new THREE.MeshBasicMaterial({ color: 0x222222 });
 
@@ -744,8 +744,8 @@
         if(personA) stageGroup.remove(personA);
         if(personB) stageGroup.remove(personB);
         
-        // Bの太もも・膝がベッドに干渉しないよう動的変数計算（太ももの長さ thighLen = hB*0.01*0.45*0.5、膝先端までの距離を正確に回避）
-        const hB_m = hB * 0.01;
+        // Bの太もも・膝がベッドに干渉しないよう動的変数計算（太ももの長さ thighLen = モデル高さ*0.45*0.5、膝先端までの距離を正確に回避）
+        const hB_m = hB * 0.01 / 1.039; // 身体寸法はモデル高さ基準（頭頂＝入力身長）
         const bThighLen = hB_m * 0.45 * 0.5;
         const bTorsoW = (document.getElementById('genderB').value === 'male' ? 0.26 : 0.21) * (hB_m / 1.7);
         const bKneeWidth = bTorsoW * 0.4;
